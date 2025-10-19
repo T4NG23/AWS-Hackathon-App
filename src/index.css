@@ -138,6 +138,6 @@ button:focus-visible {
   }
   body {
     @apply bg-background text-foreground;
-    background-color: #aad6a5; /* unify background across viewport */
+    background-color: #fbfbfb; /* unify background across viewport */
   }
 }

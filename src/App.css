@@ -12,9 +12,47 @@
 .top-half {
   flex: 1;
   display: flex;
-  align-items: center;
   justify-content: center;
   background: transparent;
+}
+
+.top-half.start {
+  align-items: center; /* center character on start */
+  padding: 6vh 16px 0 16px;
+}
+
+.top-half.conv {
+  align-items: flex-end; /* push character towards bottom during conversation */
+  padding: 0 16px 14vh 16px; /* space for End call and panel */
+}
+
+.top-inner {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column-reverse; /* newest near character */
+  align-items: center;
+  gap: 8px;
+}
+
+.transcripts {
+  width: 100%;
+  max-height: 35vh; /* scroll once tall */
+  display: flex;
+  flex-direction: column-reverse; /* newest at bottom (near character) */
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.transcript {
+  width: 100%;
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.4;
+  background: rgba(0,0,0,0.10);
+  border-radius: 12px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
 }
 
 .character-placeholder {
@@ -34,6 +72,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+  overflow: hidden;
 }
 
 .grid {
@@ -41,6 +81,40 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+/* Sliding panel for buttons */
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px; /* default, conversation */
+  padding: 12px 16px 20px 16px;
+  background: rgba(0,0,0,0.15);
+  backdrop-filter: blur(6px);
+  transform: translateY(0%);
+  transition: transform 300ms ease;
+}
+
+.panel.hidden {
+  transform: translateY(70%); /* leave a sliver visible */
+}
+
+.panel.start {
+  bottom: 56px; /* raise buttons on start */
+}
+
+.panel.conv {
+  bottom: 16px;
+}
+
+/* Floating End Call button when interacting */
+.end-call-floating {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 10;
 }
 
 /* legacy .btn removed, using shadcn Button */

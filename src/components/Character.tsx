@@ -11,9 +11,10 @@ type CharacterProps = {
   mode: CharacterMode
   fps?: number
   alt?: string
+  onClick?: () => void
 }
 
-export default function Character({ frames, mode, fps = 8, alt }: CharacterProps) {
+export default function Character({ frames, mode, fps = 8, alt, onClick }: CharacterProps) {
   const [frameIdx, setFrameIdx] = useState(0)
   const intervalRef = useRef<number | null>(null)
 
@@ -43,7 +44,8 @@ export default function Character({ frames, mode, fps = 8, alt }: CharacterProps
     <img
       src={src}
       alt={alt || 'Assistant character'}
-      style={{ maxWidth: '80%', maxHeight: '80%', objectFit: 'contain' }}
+      onClick={onClick}
+      style={{ maxWidth: '80%', maxHeight: '80%', objectFit: 'contain', cursor: onClick ? 'pointer' as const : 'default' }}
     />
   )
 }
