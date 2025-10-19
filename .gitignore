@@ -1,0 +1,53 @@
+# Environment configuration
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env*
+frontend-react/.env*
+
+# Python caches & artifacts
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+__pypackages__/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Node dependencies & build outputs
+node_modules/
+*/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/
+frontend-react/dist/
+frontend-react/build/
+frontend-react/.next/
+*.tsbuildinfo
+
+# Logs
+*.log
+pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# IDE/editor
+.vscode/
+.idea/
+.codacy/codacy.yaml
+.github/instructions/codacy.instructions.md

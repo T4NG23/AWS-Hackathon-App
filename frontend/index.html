@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Realtime Voice Assistant</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Realtime Voice Assistant</h1>
+        <p class="subtitle">
+          Start a WebRTC call with GPT Realtime for a conversational voice experience.
+        </p>
+      </header>
+      <section class="controls">
+        <div class="field">
+          <label for="model">Model</label>
+          <select id="model">
+            <option value="gpt-4o-realtime-preview-2024-12-17" selected>
+              gpt-4o-realtime-preview-2024-12-17
+            </option>
+            <option value="gpt-4o-mini-realtime-preview-2024-12-17">
+              gpt-4o-mini-realtime-preview-2024-12-17
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="instructions">Session instructions</label>
+          <textarea
+            id="instructions"
+            rows="3"
+            placeholder="How should the assistant behave?"
+          >You are an engaging, helpful assistant. Keep responses concise unless asked to elaborate.</textarea>
+        </div>
+        <div class="buttons">
+          <button id="start" class="primary">Start Call</button>
+          <button id="hangup" disabled>Hang Up</button>
+        </div>
+        <div class="status">
+          <strong>Status:</strong>
+          <span id="status">Waiting to start</span>
+        </div>
+      </section>
+      <section class="conversation">
+        <h2>Conversation</h2>
+        <div id="log" class="log" aria-live="polite"></div>
+      </section>
+      <section class="audio">
+        <h2>Assistant Audio</h2>
+        <p class="hint">Keep your speakers on. Audio starts automatically when the assistant responds.</p>
+        <audio id="assistant-audio" autoplay playsinline></audio>
+      </section>
+    </main>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>
