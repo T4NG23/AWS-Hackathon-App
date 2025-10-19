@@ -31,7 +31,7 @@ const initialAppState = {
   familySettings: {
     defaultVoice: 'Charon (Informative)',
     aiName: 'Iris',
-    users: ['Jane Doe (Guardian)', 'John Smith (Family)'],
+    users: ['William Tang (Guardian)', 'Vincent Tseng (Family)'],
     audioLog: [
       { id: 1, type: 'System', timestamp: new Date(Date.now() - 3600000).toLocaleString(), message: 'App initialized and configuration loaded.' },
       { id: 2, type: 'AI', timestamp: new Date(Date.now() - 1800000).toLocaleString(), message: 'Scheduled daily medication reminder.' },
@@ -44,12 +44,12 @@ const initialAppState = {
     emergencyContact: 'Jane Doe',
     isLoggedIn: false,
     lockCode: '1234', 
-    headphoneBatteryPct: 85,
+    headphoneBatteryPct: 20,
   },
   // Global Events (shared by AI and Users)
   events: [
-    { id: 'e1', title: 'Doctor Appointment', dueDate: '2025-11-20', priority: 'High', category: 'Appointment', voice: 'Charon (Informative)', isAI: false, isCompleted: false },
-    { id: 'e2', title: 'Call John Smith', dueDate: '2025-11-18', priority: 'Medium', category: 'Social', voice: 'Puck (Upbeat)', isAI: false, isCompleted: false },
+    { id: 'e1', title: 'Doctor Appointment', dueDate: '2025-10-21', priority: 'High', category: 'Appointment', voice: 'Charon (Informative)', isAI: false, isCompleted: false },
+    { id: 'e2', title: 'Call John Smith', dueDate: '2025-10-20', priority: 'Medium', category: 'Social', voice: 'Puck (Upbeat)', isAI: false, isCompleted: false },
   ],
 };
 
@@ -155,9 +155,10 @@ const useAppState = () => {
   return { state, dispatch, patchData, isLoading, error, message };
 };
 
-function Home() {
+function Home({ togglePage }: { togglePage: (page: string) => void }) {
   const [mode, setMode] = useState<CharacterMode>('idle')
-  const [batteryLevel, setBatteryLevel] = useState(85) // Mock battery level
+  const [batteryLevel, setBatteryLevel] = useState(20) // Mock battery level
+  const [showBatteryAlert, setShowBatteryAlert] = useState(false)
   
   function triggerSpeak(ms = 1200) {
     setMode('speaking')
@@ -168,30 +169,148 @@ function Home() {
     window.setTimeout(() => setMode('idle'), ms)
   }
 
-  // Battery display component
-  const BatteryDisplay = () => (
-    <div className="absolute top-4 right-4 bg-white rounded-lg p-2 shadow-md border">
-      <div className="flex items-center space-x-2">
-        <div className="text-xs font-semibold text-gray-600">Headphone Battery</div>
-        <div className="flex items-center space-x-1">
-          <div className="w-8 h-4 border border-gray-300 rounded-sm relative">
-            <div 
-              className="h-full rounded-sm transition-all duration-300"
-              style={{ 
-                width: `${batteryLevel}%`,
-                backgroundColor: batteryLevel > 20 ? '#4ade80' : '#ef4444'
-              }}
-            />
+  // Simulate battery drain and charging alerts
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (batteryLevel > 0 && Math.random() < 0.1) {
+        setBatteryLevel(prev => {
+          const newLevel = Math.max(0, prev - 1)
+          if (newLevel <= 20 && !showBatteryAlert) {
+            setShowBatteryAlert(true)
+            setTimeout(() => setShowBatteryAlert(false), 5000)
+          }
+          return newLevel
+        })
+      }
+    }, 10000) // Check every 10 seconds
+
+    return () => clearInterval(interval)
+  }, [batteryLevel, showBatteryAlert])
+
+  // Add charging simulation when battery is low
+  const simulateCharging = () => {
+    // Start charging from 20%
+    setBatteryLevel(20)
+    
+    const chargeInterval = setInterval(() => {
+      setBatteryLevel(prev => {
+        const newLevel = Math.min(100, prev + 5)
+        if (newLevel >= 100) {
+          clearInterval(chargeInterval)
+          return 100
+        }
+        return newLevel
+      })
+    }, 100)
+  }
+
+  // Battery display component with interactiveness
+  const BatteryDisplay = () => {
+    const [isHovered, setIsHovered] = useState(false)
+    const [showDetails, setShowDetails] = useState(false)
+
+    const getBatteryColor = () => {
+      if (batteryLevel > 50) return '#4ade80'
+      if (batteryLevel > 20) return '#f59e0b'
+      return '#ef4444'
+    }
+
+    const getBatteryStatus = () => {
+      if (batteryLevel > 50) return 'Good'
+      if (batteryLevel > 20) return 'Low'
+      return 'Critical'
+    }
+
+    return (
+      <div 
+        className="absolute top-4 right-4 bg-white rounded-lg p-3 shadow-md border cursor-pointer transition-all duration-200 hover:shadow-lg"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onClick={() => setShowDetails(!showDetails)}
+      >
+        <div className="flex items-center space-x-2">
+          <div className="text-xs font-semibold text-gray-600">Headphone Battery</div>
+          <div className="flex items-center space-x-1">
+            <div className="w-10 h-5 border border-gray-300 rounded-sm relative overflow-hidden">
+              <div 
+                className="h-full rounded-sm transition-all duration-500"
+                style={{ 
+                  width: `${batteryLevel}%`,
+                  backgroundColor: getBatteryColor()
+                }}
+              />
+              {isHovered && (
+                <div className="absolute inset-0 bg-white bg-opacity-20 animate-pulse"></div>
+              )}
+            </div>
+            <span className={`text-xs font-bold transition-colors duration-200 ${batteryLevel <= 20 ? 'text-red-600' : 'text-gray-700'}`}>
+              {batteryLevel === 100 ? '🔋' : `${batteryLevel}%`}
+            </span>
           </div>
-          <span className="text-xs font-bold text-gray-700">{batteryLevel}%</span>
+          {batteryLevel <= 20 && (
+            <div className="text-xs text-red-600 font-bold animate-pulse">⚠️</div>
+          )}
+        </div>
+        
+        {showDetails && (
+          <div className="mt-2 p-2 bg-gray-50 rounded border-t">
+            <div className="text-xs text-gray-600">
+              <div className="font-semibold">Status: {getBatteryStatus()}</div>
+              <div className="mt-1">
+                {batteryLevel > 50 && "Your headphones are well charged!"}
+                {batteryLevel <= 50 && batteryLevel > 20 && "Consider charging soon."}
+                {batteryLevel <= 20 && "Please charge immediately!"}
+              </div>
+              {batteryLevel < 100 && (
+                <button
+                  onClick={simulateCharging}
+                  className="mt-2 w-full bg-green-600 hover:bg-green-700 text-white text-xs font-bold py-1 px-2 rounded transition-colors duration-200"
+                >
+                  🔌 Simulate Charging
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // Battery alert component
+  const BatteryAlert = () => {
+    if (!showBatteryAlert) return null
+    
+    return (
+      <div className="absolute top-16 right-4 bg-red-100 border border-red-300 rounded-lg p-3 shadow-lg z-20 max-w-xs">
+        <div className="flex items-center space-x-2">
+          <div className="text-red-600 text-lg">⚠️</div>
+          <div>
+            <p className="text-red-800 font-semibold text-sm">Low Battery!</p>
+            <p className="text-red-600 text-xs">Please charge your headphones soon.</p>
+          </div>
         </div>
       </div>
-    </div>
+    )
+  }
+
+  // Back button component
+  const BackButton = () => (
+    <button
+      onClick={() => togglePage('Auth')}
+      className="absolute top-4 left-4 bg-white rounded-lg p-2 shadow-md border hover:bg-gray-50 transition duration-150"
+      aria-label="Back to main menu"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-gray-600">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+      </svg>
+    </button>
   )
 
   return (
     <div className="phone relative">
+      <BackButton />
       <BatteryDisplay />
+      <BatteryAlert />
       <div className="top-half">
         <Character frames={frames} mode={mode} fps={8} />
       </div>
@@ -228,7 +347,7 @@ function AuthScreen({ state, togglePage }: { state: any, togglePage: (page: stri
         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = ACCENT_COLOR}
         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = MEDIUM_ACCENT_COLOR}
       >
-        I am <strong>{state.userProfile.name}</strong> (User)
+        I am the User
       </button>
       <button 
         onClick={() => togglePage('GuardianDashboard')} 
@@ -237,7 +356,7 @@ function AuthScreen({ state, togglePage }: { state: any, togglePage: (page: stri
         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = ACCENT_HOVER_COLOR}
         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = ACCENT_COLOR}
       >
-        I am a Family Member
+        I am a Guardian
       </button>
     </div>
   );
@@ -306,15 +425,15 @@ export default function App() {
 
   // User interface routes
   if (currentPage === 'UserHome') {
-    return (
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/new" element={<NewEvent />} />
-        <Route path="/call" element={<CallContact />} />
-        <Route path="/completed" element={<CompletedLog />} />
-        <Route path="/upcoming" element={<UpcomingTasks />} />
-      </Routes>
-    )
+  return (
+    <Routes>
+        <Route path="/" element={<Home togglePage={togglePage} />} />
+      <Route path="/new" element={<NewEvent />} />
+      <Route path="/call" element={<CallContact />} />
+      <Route path="/completed" element={<CompletedLog />} />
+      <Route path="/upcoming" element={<UpcomingTasks />} />
+    </Routes>
+  )
   }
 
   // Default to Auth screen

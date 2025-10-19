@@ -128,9 +128,6 @@ export default function GuardianSettings({ state, dispatch, patchData, togglePag
               </div>
             ))}
           </div>
-          <p className="text-xs text-gray-500 mt-4 pt-2 border-t border-gray-100 italic">
-            This log records system events and user interactions with the AI assistant.
-          </p>
         </CardContent>
       </Card>
 
