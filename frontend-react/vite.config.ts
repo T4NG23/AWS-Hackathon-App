@@ -14,7 +14,10 @@ export default defineConfig({
     proxy: {
       "/session": "http://localhost:8000",
       "/tool-call": "http://localhost:8000",
-      "/static": "http://localhost:8000"
+      "/tasks": "http://localhost:8000",
+      "/notes": "http://localhost:8000",
+      "/pulse": "http://localhost:8000",
+      "/static": "http://localhost:8000",
     },
   },
 });

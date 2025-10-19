@@ -5,14 +5,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api.routes import health, session, tools
+from .api.routes import contacts, health, notes, session, tasks, tools, pulse
 from .core.config import get_settings
+from .db.migrations import run_migrations
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(title="OpenAI Realtime Voice Backend")
+
+    # Ensure the SQLite schema exists before serving requests.
+    run_migrations()
 
     app.add_middleware(
         CORSMiddleware,
@@ -22,8 +26,12 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(session.router)
+    app.include_router(tasks.router)
+    app.include_router(notes.router)
+    app.include_router(contacts.router)
     app.include_router(tools.router)
     app.include_router(health.router)
+    app.include_router(pulse.router)
 
     app.mount("/static", StaticFiles(directory=settings.frontend_dir), name="static")
 
