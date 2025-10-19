@@ -13,6 +13,9 @@ from pydantic import BaseModel, Field
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+_DATA_DIR = BASE_DIR / "data"
+
+
 _OPENAI_REALTIME_URL = "https://api.openai.com/v1/realtime/sessions"
 _DEFAULT_MODEL = "gpt-4o-realtime-preview-2024-12-17"
 _DEFAULT_VOICE = "verse"
@@ -30,10 +33,16 @@ _DEFAULT_TURN_DETECTION: Dict[str, Any] = {
 }
 
 
+def _default_database_url() -> str:
+    db_path = _DATA_DIR / "assistant.db"
+    return f"sqlite:///{db_path}".replace("\\", "/")
+
+
 class Settings(BaseModel):
     """Centralised application settings derived from environment variables."""
 
     base_dir: Path = Field(default=BASE_DIR)
+    data_dir: Path = Field(default_factory=lambda: _DATA_DIR)
     frontend_dir: Path = Field(default_factory=lambda: BASE_DIR / "frontend")
     index_file: Path = Field(default_factory=lambda: (BASE_DIR / "frontend" / "index.html"))
 
@@ -50,6 +59,8 @@ class Settings(BaseModel):
     request_timeout_seconds: float = Field(default=10.0)
 
     turn_detection: Dict[str, Any] = Field(default_factory=lambda: dict(_DEFAULT_TURN_DETECTION))
+    database_url: str = Field(default_factory=_default_database_url)
+    database_echo: bool = Field(default=False)
 
     class Config:
         arbitrary_types_allowed = True
@@ -110,7 +121,7 @@ def _load_settings() -> Settings:
     raw_tool_choice = os.getenv("OPENAI_REALTIME_TOOL_CHOICE", _DEFAULT_TOOL_CHOICE)
     tool_choice = raw_tool_choice.strip().lower() if raw_tool_choice else None
 
-    return Settings(
+    settings = Settings(
         openai_api_key=openai_api_key,
         realtime_model=realtime_model,
         default_voice=default_voice,
@@ -119,7 +130,13 @@ def _load_settings() -> Settings:
         default_tool_choice=tool_choice,
         allowed_origins=_parse_allowed_origins(os.getenv("ALLOWED_ORIGINS")),
         turn_detection=_build_turn_detection(),
+        database_url=os.getenv("DATABASE_URL", _default_database_url()),
+        database_echo=_parse_bool(os.getenv("DATABASE_ECHO"), default=False),
     )
+
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+
+    return settings
 
 
 @lru_cache(maxsize=1)

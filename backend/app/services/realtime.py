@@ -30,11 +30,22 @@ def _resolve_tool_choice(request: SessionRequest, settings: Settings) -> Optiona
     return settings.default_tool_choice
 
 
-def _build_payload(request: SessionRequest, settings: Settings) -> Dict[str, Any]:
+def _build_payload(
+    request: SessionRequest,
+    settings: Settings,
+    *,
+    context_summary: Optional[str] = None,
+) -> Dict[str, Any]:
+    instructions = _resolve_instructions(request, settings)
+    if context_summary:
+        instructions = (
+            f"{instructions}\n\nContext for this call:\n{context_summary}".strip()
+        )
+
     payload: Dict[str, Any] = {
         "model": settings.realtime_model,
         "voice": _resolve_voice(request, settings),
-        "instructions": _resolve_instructions(request, settings),
+        "instructions": instructions,
         "modalities": _resolve_modalities(request, settings),
         "tools": TOOL_DEFINITIONS,
         "turn_detection": settings.turn_detection,
@@ -47,8 +58,13 @@ def _build_payload(request: SessionRequest, settings: Settings) -> Dict[str, Any
     return payload
 
 
-async def create_realtime_session(request: SessionRequest, settings: Settings) -> SessionResponse:
-    payload = _build_payload(request, settings)
+async def create_realtime_session(
+    request: SessionRequest,
+    settings: Settings,
+    *,
+    context_summary: Optional[str] = None,
+) -> SessionResponse:
+    payload = _build_payload(request, settings, context_summary=context_summary)
 
     headers = {
         "Authorization": f"Bearer {settings.openai_api_key}",

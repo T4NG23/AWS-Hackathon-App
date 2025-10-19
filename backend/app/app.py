@@ -5,8 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api.routes import health, session, tools
+from .api.routes import assistant, health, session, tools
 from .core.config import get_settings
+from .db.session import init_db
 
 
 def create_app() -> FastAPI:
@@ -23,9 +24,14 @@ def create_app() -> FastAPI:
 
     app.include_router(session.router)
     app.include_router(tools.router)
+    app.include_router(assistant.router)
     app.include_router(health.router)
 
     app.mount("/static", StaticFiles(directory=settings.frontend_dir), name="static")
+
+    @app.on_event("startup")
+    async def startup() -> None:  # pragma: no cover - simple initialization
+        init_db()
 
     @app.get("/", include_in_schema=False)
     async def serve_index() -> FileResponse:

@@ -1,112 +1,240 @@
 from __future__ import annotations
 
 import inspect
-from datetime import datetime
-from typing import Any, Callable, Dict, Optional
-
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from typing import Any, Callable, Dict
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 
-CITY_FACTS: Dict[str, Dict[str, Any]] = {
-    "san francisco": {
-        "summary": "San Francisco is a coastal city known for fog, hills, and innovation hubs.",
-        "highlights": [
-            "Golden Gate Bridge",
-            "Vibrant food scene",
-            "Thriving startup ecosystem",
-        ],
-    },
-    "new york": {
-        "summary": "New York City is the largest city in the United States and a global cultural capital.",
-        "highlights": [
-            "Broadway shows",
-            "World-class museums",
-            "24/7 energy",
-        ],
-    },
-    "london": {
-        "summary": "London blends historic landmarks with modern finance, theatre, and fashion scenes.",
-        "highlights": [
-            "The Thames river walks",
-            "West End theatre district",
-            "Historical architecture",
-        ],
-    },
-}
+from ..db.session import open_session
+from ..models.assistant import (
+    PATIENT_OVERRIDE_DESCRIPTION,
+    BehavioralNoteRead,
+    BehavioralNoteToolArgs,
+    EventRead,
+    ReminderRead,
+    ScheduleEventToolArgs,
+    ScheduleReminderToolArgs,
+)
+PATIENT_ID_ERROR = "Patient record missing identifier"
+from .agent_tasks import enqueue_agent_task
+from .behavioral_notes import create_behavioral_note
+from .events import create_event
+from .patients import ensure_patient
+from .reminders import create_reminder
 
 
-def get_current_time(timezone: Optional[str] = None) -> Dict[str, str]:
-    """Return the current time for the requested timezone (or UTC by default)."""
-
-    tz_name = (timezone or "UTC").strip() or "UTC"
-    try:
-        tz = ZoneInfo(tz_name)
-    except ZoneInfoNotFoundError:
-        tz = ZoneInfo("UTC")
-        tz_name = "UTC"
-
-    now = datetime.now(tz)
-    return {
-        "timezone": tz_name,
-        "iso": now.isoformat(),
-        "friendly": now.strftime("%A, %B %d %Y %H:%M:%S %Z"),
-    }
+def _serialize_event(event) -> Dict[str, Any]:
+    return EventRead.model_validate(event, from_attributes=True).model_dump()
 
 
-def get_city_highlights(city: str) -> Dict[str, Any]:
-    """Return curated highlights about an internationally known city."""
+def _serialize_reminder(reminder) -> Dict[str, Any]:
+    return ReminderRead.model_validate(reminder, from_attributes=True).model_dump()
 
-    if not city:
-        raise ValueError("City name is required")
 
-    lookup_key = city.strip().lower()
-    details = CITY_FACTS.get(lookup_key)
-    if not details:
+def _serialize_note(note) -> Dict[str, Any]:
+    return BehavioralNoteRead.model_validate(note, from_attributes=True).model_dump()
+
+
+def schedule_event_tool(**raw: Any) -> Dict[str, Any]:
+    payload = ScheduleEventToolArgs.model_validate(raw)
+
+    with open_session() as session:
+        patient = ensure_patient(session, payload.patient_id)
+        patient_id = patient.id
+        if patient_id is None:  # pragma: no cover - defensive guard
+            raise ValueError(PATIENT_ID_ERROR)
+
+        event = create_event(
+            session,
+            patient_id=patient_id,
+            title=payload.title,
+            description=payload.description,
+            priority=payload.priority,
+            start_at=payload.start_at,
+            end_at=payload.end_at,
+            status="pending",
+        )
+
+        enqueue_agent_task(
+            session,
+            patient_id=patient_id,
+            task_type="schedule_event",
+            payload={"event_id": event.id},
+        )
+
         return {
-            "city": city,
-            "summary": "I don't have curated highlights for that city yet. Ask the user for more context!",
+            "message": f"Event '{event.title}' recorded for {patient.full_name}.",
+            "event": _serialize_event(event),
         }
 
-    return {"city": city, **details}
+
+def schedule_reminder_tool(**raw: Any) -> Dict[str, Any]:
+    payload = ScheduleReminderToolArgs.model_validate(raw)
+
+    with open_session() as session:
+        patient = ensure_patient(session, payload.patient_id)
+        patient_id = patient.id
+        if patient_id is None:  # pragma: no cover - defensive guard
+            raise ValueError(PATIENT_ID_ERROR)
+
+        reminder = create_reminder(
+            session,
+            patient_id=patient_id,
+            label=payload.label,
+            priority=payload.priority,
+            cadence=payload.cadence,
+            next_trigger_at=payload.next_trigger_at,
+            last_triggered_at=payload.last_triggered_at,
+            event_id=payload.event_id,
+            metadata_data=payload.metadata,
+        )
+
+        enqueue_agent_task(
+            session,
+            patient_id=patient_id,
+            task_type="schedule_reminder",
+            payload={"reminder_id": reminder.id},
+        )
+
+        return {
+            "message": f"Reminder '{reminder.label}' queued for agent review.",
+            "reminder": _serialize_reminder(reminder),
+        }
+
+
+def take_behavioral_note_tool(**raw: Any) -> Dict[str, Any]:
+    payload = BehavioralNoteToolArgs.model_validate(raw)
+
+    with open_session() as session:
+        patient = ensure_patient(session, payload.patient_id)
+        patient_id = patient.id
+        if patient_id is None:  # pragma: no cover - defensive guard
+            raise ValueError(PATIENT_ID_ERROR)
+
+        note = create_behavioral_note(
+            session,
+            patient_id=patient_id,
+            note=payload.note,
+            tags=payload.tags,
+            metadata=payload.metadata,
+            recorded_at=payload.recorded_at,
+        )
+
+        return {
+            "message": "Behavioral note captured.",
+            "note": _serialize_note(note),
+        }
 
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
-        "name": "get_current_time",
-        "description": "Look up the current time in a specific timezone.",
+        "name": "schedule_event",
+        "description": "Capture a new event request to be finalized by the scheduling agent.",
         "parameters": {
             "type": "object",
             "properties": {
-                "timezone": {
+                "title": {"type": "string", "description": "Title of the event."},
+                "description": {"type": "string", "description": "Optional description."},
+                "priority": {
                     "type": "string",
-                    "description": "IANA timezone name, e.g. 'America/New_York'. Optional.",
-                }
+                    "enum": ["low", "medium", "high"],
+                    "description": "Event priority label.",
+                },
+                "start_at": {
+                    "type": "string",
+                    "description": "ISO-8601 timestamp for when the event should start.",
+                },
+                "end_at": {
+                    "type": "string",
+                    "description": "Optional ISO-8601 timestamp when the event ends.",
+                },
+                "patient_id": {
+                    "type": "integer",
+                    "description": PATIENT_OVERRIDE_DESCRIPTION,
+                },
             },
+            "required": ["title"],
         },
     },
     {
         "type": "function",
-        "name": "get_city_highlights",
-        "description": "Retrieve curated travel highlights for select major cities.",
+        "name": "schedule_reminder",
+        "description": "Record a reminder request for the scheduling agent to prioritize.",
         "parameters": {
             "type": "object",
             "properties": {
-                "city": {
+                "label": {"type": "string", "description": "Reminder phrase."},
+                "priority": {
                     "type": "string",
-                    "description": "City to describe (e.g. 'San Francisco', 'London').",
-                }
+                    "enum": ["low", "medium", "high"],
+                    "description": "Reminder priority label.",
+                },
+                "cadence": {
+                    "type": "string",
+                    "description": "Human readable cadence (e.g. 'once', 'daily 8am').",
+                },
+                "next_trigger_at": {
+                    "type": "string",
+                    "description": "ISO-8601 timestamp for the next reminder occurrence.",
+                },
+                "last_triggered_at": {
+                    "type": "string",
+                    "description": "ISO-8601 timestamp for the most recent reminder trigger.",
+                },
+                "event_id": {
+                    "type": "integer",
+                    "description": "Associated event identifier, if applicable.",
+                },
+                "metadata": {
+                    "type": "object",
+                    "description": "Additional structured metadata supplied by the assistant.",
+                },
+                "patient_id": {
+                    "type": "integer",
+                    "description": PATIENT_OVERRIDE_DESCRIPTION,
+                },
             },
-            "required": ["city"],
+            "required": ["label"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "take_behavioral_note",
+        "description": "Persist a behavioral observation about the patient.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "note": {"type": "string", "description": "Observation text."},
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional tags describing the note.",
+                },
+                "metadata": {
+                    "type": "object",
+                    "description": "Structured metadata from the assistant.",
+                },
+                "recorded_at": {
+                    "type": "string",
+                    "description": "ISO-8601 timestamp for when the behavior occurred.",
+                },
+                "patient_id": {
+                    "type": "integer",
+                    "description": PATIENT_OVERRIDE_DESCRIPTION,
+                },
+            },
+            "required": ["note"],
         },
     },
 ]
 
 
 TOOL_REGISTRY: Dict[str, Callable[..., Any]] = {
-    "get_current_time": get_current_time,
-    "get_city_highlights": get_city_highlights,
+    "schedule_event": schedule_event_tool,
+    "schedule_reminder": schedule_reminder_tool,
+    "take_behavioral_note": take_behavioral_note_tool,
 }
 
 
@@ -121,6 +249,10 @@ async def execute_tool(name: str, arguments: Dict[str, Any]) -> Any:
         result = handler(**arguments)
     except TypeError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid arguments for tool '{name}': {exc}") from exc
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail=exc.errors()) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if inspect.isawaitable(result):
         return await result  # type: ignore[no-any-return]
