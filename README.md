@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-# Hackathon-App
-=======
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
@@ -74,4 +71,3 @@ export default defineConfig([
   },
 ])
 ```
->>>>>>> 3ab031b (Initial commit: Memento UI MVP)
